@@ -1,0 +1,339 @@
+meta:
+  stand: '2026-12-08'
+  status: Review-Entwurf, synthetisch
+  hinweis: Quellfelder sind Sollvorschläge (SAP-Annahme), nicht verifiziert.
+prozessvertraege:
+- id: P022
+  zweck: Kreditrisiko vor Lieferung begrenzen
+  ausloesende_entscheidung: Sperrquote/Kreditlimit vs. Durchlaufzeit (CFO/COO)
+  fachlicher_owner: Credit Management (zu benennen)
+  start: Auftrag angelegt
+  ende: Kreditentscheid (frei/gesperrt)
+  population: alle Kundenaufträge mit Kreditprüfung
+  objektgranularitaet: Kundenauftrag
+  schluessel: Quellsystem+Mandant+VBELN
+  beziehungen:
+  - zu: Kundenauftrag
+    kard: '1:1'
+  - zu: Kunde
+    kard: n:1
+    gueltigkeit: Kreditlimit zeitabhängig
+  ereignisse_event_objekt:
+  - event: Kreditprüfung
+    objekte:
+    - Kundenauftrag
+  - event: Kreditsperre gesetzt
+    objekte:
+    - Kundenauftrag
+  quellfelder_herkunft: VBUK-CMGST, Änderungsbelege CDHDR/CDPOS (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Änderungszeitpunkt Belegstatus; Zeitzone Systemzeit; Sekunde
+  ausnahmevarianten:
+  - manuelle Freigabe ohne Sperre
+  - Ablehnung
+  - erneute Sperre nach Änderung
+  kpi_definition: Sperrquote = gesperrte Aufträge / geprüfte Aufträge je Periode
+  stellgroessen:
+  - Kreditlimit
+  - Sperrquote (Prototyp)
+  ressourcen: []
+  kostenannahmen: keine direkten
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: 'Sperrquote je Kundengruppe aus Quelle stimmt mit Statushistorie überein; Gegenfall: Auftrag ohne Kreditprüfung'
+- id: P025
+  zweck: Gesperrte Aufträge freigeben oder stornieren
+  ausloesende_entscheidung: Klärkapazität erhöhen? (COO/CFO)
+  fachlicher_owner: Leitung Auftragsabwicklung (zu benennen)
+  start: Sperre gesetzt
+  ende: Sperre gelöst oder Auftrag storniert
+  population: alle Sperrfälle
+  objektgranularitaet: Sperrfall (Auftrag × Sperrart × Zeitraum)
+  schluessel: VBELN + Sperrart + Startzeit
+  beziehungen:
+  - zu: Kundenauftrag
+    kard: n:1
+  - zu: Klärpool
+    kard: n:1 (Bearbeitung)
+  ereignisse_event_objekt:
+  - event: Sperre gelöst
+    objekte:
+    - Kundenauftrag
+    - Sperrfall
+  quellfelder_herkunft: CDHDR/CDPOS Statuswechsel, ggf. Workflow-Log (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Ende = Freigabezeitpunkt; Bearbeitungszeit ≠ Liegezeit (nicht in Quelle)
+  ausnahmevarianten:
+  - mehrfach gesperrt
+  - Storno statt Freigabe
+  - Freigabe außerhalb Arbeitszeit (Batch)
+  kpi_definition: Klärdauer Median/P90 = Sperre gelöst − Sperre gesetzt
+  stellgroessen:
+  - Anzahl Klärkräfte
+  - Priorität Kreditklärung vs. Zahlungsklärung
+  ressourcen:
+  - Klärpool (geteilt mit P029)
+  kostenannahmen: Vollkosten 70.000 €/Jahr je Kraft, anteilig nach Kalendertagen (Annahme)
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: 'Gegenfall: ungelöste Sperre bleibt offen und zählt als WIP; Nullkapazität ⇒ keine Freigabe'
+- id: P024
+  zweck: Verfügbaren Bestand Positionen zuordnen
+  ausloesende_entscheidung: Priorisierungsregel ändern? (COO)
+  fachlicher_owner: Disposition / Auftragsabwicklung
+  start: Position freigegeben
+  ende: Bestand reserviert
+  population: freigegebene Auftragspositionen mit Lagermaterial
+  objektgranularitaet: Auftragsposition (ggf. Einteilung)
+  schluessel: VBELN+POSNR(+ETENR)
+  beziehungen:
+  - zu: Material
+    kard: n:1
+  - zu: Bestand je Ort
+    kard: n:1
+  ereignisse_event_objekt:
+  - event: Bestand reserviert
+    objekte:
+    - Auftragsposition
+    - Material
+    - Bestand je Ort
+  quellfelder_herkunft: VBEP bestätigte Menge, ATP-/Rückstandsläufe (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Bestätigungszeitpunkt; Rückstandslauf als Batchzeit
+  ausnahmevarianten:
+  - Teilreservierung
+  - Umreservierung durch Rückstandsauflösung
+  kpi_definition: Wartezeit auf Bestand = Reservierung − Freigabe
+  stellgroessen:
+  - Allokationspriorität (EDD vs. Wert/Alterung)
+  ressourcen: []
+  kostenannahmen: keine direkten
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: Σ Reservierungen ≤ verfügbarer Bestand zu jedem Zeitpunkt
+- id: P037
+  zweck: Nachschub auslösen
+  ausloesende_entscheidung: Sicherheitsbestand/Bestellmenge ändern? (CFO/COO)
+  fachlicher_owner: Einkauf/Disposition
+  start: Meldebestand unterschritten
+  ende: Bestellung versandt
+  population: Bestellpositionen für Lagermaterial
+  objektgranularitaet: Bestellposition
+  schluessel: EBELN+EBELP
+  beziehungen:
+  - zu: Material
+    kard: n:1
+  - zu: Lieferant
+    kard: n:1
+  ereignisse_event_objekt:
+  - event: Bestellung angelegt
+    objekte:
+    - Bestellposition
+    - Material
+  quellfelder_herkunft: EKKO/EKPO, MARC Dispositionsparameter (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Anlagedatum (Tag) – Uhrzeit oft fehlend
+  ausnahmevarianten:
+  - Eilbestellung
+  - Rahmenabruf
+  - manuelle Mengenänderung
+  kpi_definition: Bestellungen je Material und Monat
+  stellgroessen:
+  - Sicherheitsbestand
+  - Bestellmenge
+  ressourcen: []
+  kostenannahmen: Haltekosten 25 % p. a. (Annahme)
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: Bestandsposition-Logik (Bestand + Bestellt − Rückstand) für 3 Stichproben nachrechnen
+- id: P038
+  zweck: Abweichende Lieferzusagen erkennen
+  ausloesende_entscheidung: Eskalation/Zweitlieferant? (COO)
+  fachlicher_owner: Einkauf
+  start: Bestellung versandt
+  ende: Zusage bestätigt/geändert
+  population: Bestellpositionen
+  objektgranularitaet: Bestellposition
+  schluessel: EBELN+EBELP
+  beziehungen:
+  - zu: Bestellposition
+    kard: 1:n Bestätigungen
+  ereignisse_event_objekt:
+  - event: Auftragsbestätigung erhalten/geändert
+    objekte:
+    - Bestellposition
+  quellfelder_herkunft: EKES Bestätigungen (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren); OFFEN ob gepflegt
+  zeitstempel: Erfassungszeitpunkt ≠ Zeitpunkt der Lieferantenaussage
+  ausnahmevarianten:
+  - mehrfache Verschiebung
+  - keine Bestätigung
+  kpi_definition: Anteil geänderter Zusagen; mittlere Verschiebung
+  stellgroessen:
+  - Eskalationsfrist
+  ressourcen: []
+  kostenannahmen: keine direkten
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: 'Ereignis in Quelle vorhanden? Wenn nein: Evidenzlücke (CDO-Narrativ)'
+- id: P051
+  zweck: Ware annehmen und buchen
+  ausloesende_entscheidung: Lagerpersonal umverteilen? (COO)
+  fachlicher_owner: Logistikleitung
+  start: Ware angekommen
+  ende: Eingang gebucht
+  population: Wareneingänge zu Bestellungen
+  objektgranularitaet: Wareneingangsposition
+  schluessel: MBLNR+MJAHR+ZEILE
+  beziehungen:
+  - zu: Bestellposition
+    kard: n:1
+  - zu: Lagerpool
+    kard: n:1
+  ereignisse_event_objekt:
+  - event: Wareneingang gebucht
+    objekte:
+    - Wareneingangsposition
+    - Bestellposition
+    - Material
+    - Bestand je Ort
+  quellfelder_herkunft: MSEG BWART 101, ggf. EWM-Quittierung (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Buchungszeit ≠ physische Ankunft (fehlende Buchung ≠ nichts geschehen)
+  ausnahmevarianten:
+  - Teillieferung
+  - Rückweisung
+  - Qualitätsprüfung
+  kpi_definition: Eingangsdurchlaufzeit Ankunft → Buchung (Ankunft oft nicht erfasst)
+  stellgroessen:
+  - Lagerpersonal
+  ressourcen:
+  - Lagerpool (geteilt mit P055)
+  kostenannahmen: Lagerpersonal nicht bewertet (Annahme fix)
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: Anfangsbestand + Zugang − Abgang = Endbestand
+- id: P055
+  zweck: Ware für Lieferung kommissionieren
+  ausloesende_entscheidung: Pickpriorität/Personal? (COO)
+  fachlicher_owner: Logistikleitung
+  start: Pick freigegeben
+  ende: Pick bestätigt
+  population: Lieferpositionen
+  objektgranularitaet: Lieferposition
+  schluessel: VBELN(L)+POSNR
+  beziehungen:
+  - zu: Auftragsposition
+    kard: n:1
+  - zu: Lagerpool
+    kard: n:1
+  ereignisse_event_objekt:
+  - event: Pick bestätigt
+    objekte:
+    - Lieferposition
+  quellfelder_herkunft: LTAP/EWM-Lageraufgaben Quittierung (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Quittierzeitpunkt; Sekunde
+  ausnahmevarianten:
+  - Fehlmenge
+  - Nachpick
+  kpi_definition: Pickzeit, Picks je Person und Stunde
+  stellgroessen:
+  - Pickpriorität
+  - Lagerpersonal
+  ressourcen:
+  - Lagerpool
+  kostenannahmen: siehe P051
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: Pick liegt zeitlich nach Reservierung und vor Warenausgang
+- id: P058
+  zweck: Lieferung physisch ausgeben
+  ausloesende_entscheidung: Abfahrtsfrequenz/Cut-off? (COO)
+  fachlicher_owner: Versandleitung
+  start: Sendung verladebereit
+  ende: Warenausgang gebucht
+  population: Lieferungen
+  objektgranularitaet: Lieferung (Mehrfachobjekt-Ereignis)
+  schluessel: VBELN(L)
+  beziehungen:
+  - zu: Lieferposition
+    kard: 1:n
+  - zu: Sendung/Abfahrt
+    kard: n:1
+  ereignisse_event_objekt:
+  - event: Warenausgang gebucht
+    objekte:
+    - Lieferung
+    - Lieferpositionen
+    - Auftragspositionen
+    - Bestand je Ort
+  quellfelder_herkunft: LIKP-WADAT_IST, MSEG BWART 601 (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Ist-Warenausgangsdatum (Tag) – Uhrzeit aus Materialbeleg
+  ausnahmevarianten:
+  - Teilwarenausgang
+  - Storno WA
+  kpi_definition: Termintreue = Anteil Positionen mit WA ≤ bestätigtem Datum; offene überfällige zählen als verspätet
+  stellgroessen:
+  - Abfahrtsfrequenz
+  ressourcen: []
+  kostenannahmen: Transport nicht bewertet
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: Termintreue gegen bestätigtes Datum für Stichprobe nachrechnen
+- id: P026
+  zweck: Gelieferte Leistung fakturieren
+  ausloesende_entscheidung: Fakturatakt? (CFO)
+  fachlicher_owner: Debitorenbuchhaltung
+  start: Fakturareife erreicht
+  ende: Rechnung gebucht
+  population: fakturarelevante Lieferungen
+  objektgranularitaet: Rechnungsposition
+  schluessel: VBELN(F)+POSNR
+  beziehungen:
+  - zu: Lieferposition
+    kard: n:1
+  - zu: Auftragsposition
+    kard: n:1
+  ereignisse_event_objekt:
+  - event: Rechnung gebucht
+    objekte:
+    - Rechnung
+    - Rechnungspositionen
+    - Auftrag
+  quellfelder_herkunft: VBRK/VBRP, VBFA Belegfluss (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Fakturadatum vs. Buchungsdatum unterscheiden
+  ausnahmevarianten:
+  - Teilrechnung
+  - Sammelrechnung
+  - Gutschrift
+  kpi_definition: Fakturaverzug = Rechnung − Warenausgang
+  stellgroessen:
+  - Fakturatakt
+  ressourcen: []
+  kostenannahmen: keine direkten
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: Rechnungsbetrag = Σ Wert der gelieferten Positionen; keine Join-Vervielfachung
+- id: P029
+  zweck: Zahlungen Forderungen zuordnen
+  ausloesende_entscheidung: Automatisierung oder Personal? (CFO/CTO)
+  fachlicher_owner: Debitorenbuchhaltung
+  start: Zahlung eingegangen
+  ende: Forderung ausgeglichen
+  population: Zahlungseingänge
+  objektgranularitaet: Zahlung (1:n Rechnung)
+  schluessel: BELNR+GJAHR+BUKRS
+  beziehungen:
+  - zu: Rechnung
+    kard: 1:n (Allokation erforderlich)
+  - zu: Klärpool
+    kard: n:1
+  ereignisse_event_objekt:
+  - event: Zahlung eingegangen
+    objekte:
+    - Zahlung
+  - event: Forderung ausgeglichen
+    objekte:
+    - Zahlung
+    - Rechnung
+  quellfelder_herkunft: BSAD/ACDOCA Ausgleich, Kontoauszug FEBEP (Soll-Annahme SAP ECC/S4; am Kunden-Tenant zu verifizieren)
+  zeitstempel: Valuta ≠ Buchung ≠ Ausgleich
+  ausnahmevarianten:
+  - Teilzahlung
+  - Sammelzahlung
+  - Fehlzahlung
+  - Skonto
+  kpi_definition: Auto-Match-Quote; Klärdauer; Cash eingegangen getrennt von ausgeglichen
+  stellgroessen:
+  - Auto-Match-Quote
+  - Klärkräfte
+  ressourcen:
+  - Klärpool (geteilt mit P025)
+  kostenannahmen: siehe P025
+  evidenzstatus: fachlich beschrieben
+  abnahmetest: Cash eingegangen ≤ fakturiert; Zahlungseingang ist nicht Umsatz

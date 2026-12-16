@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+~$*.docx
+sim_results_summary.json
+.venv/
+venv/
